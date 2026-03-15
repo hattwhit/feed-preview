@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Instagram Feed Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f7f7f5;
+    --surface2: #efefed;
+    --border: #e4e4e0;
+    --text: #1a1a18;
+    --muted: #9a9890;
+    --accent: #c4873a;
+    --pink: #d4547a;
+    --purple: #7c5cbf;
+    --green: #2e9e6e;
+    --blue: #2f7fcf;
+    --orange: #d0762a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  .app {
+    max-width: 520px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .topbar-brand {
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+  .topbar-brand span { color: var(--accent); }
+
+  .topbar-actions { display: flex; gap: 8px; align-items: center; }
+
+  .btn-sm {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.3px;
+  }
+  .btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-sm.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+
+  /* ── SYNC BADGE ── */
+  .sync-bar {
+    padding: 8px 20px;
+    background: #f0faf5;
+    border-bottom: 1px solid #d0ead8;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: #2e9e6e;
+  }
+  .sync-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #2e9e6e;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .sync-bar.loading { background: #faf8f0; border-color: #e8dcb0; color: #b08030; }
+  .sync-bar.loading .sync-dot { background: #b08030; }
+  .sync-bar.error { background: #fdf0f0; border-color: #e8c0b0; color: #c04030; }
+  .sync-bar.error .sync-dot { background: #c04030; animation: none; }
+
+  /* ── PROFILE ── */
+  .profile {
+    padding: 20px 20px 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+  }
+
+  .profile-avatar {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--pink));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Serif Display', serif;
+    font-size: 26px; color: #fff;
+    flex-shrink: 0;
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .profile-info { flex: 1; }
+  .profile-handle { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+  .profile-name { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+  .profile-stats { display: flex; gap: 20px; font-size: 12px; color: var(--muted); }
+  .profile-stats strong { display: block; font-size: 14px; font-weight: 600; color: var(--text); }
+
+  .profile-bio {
+    padding: 12px 20px 16px;
+    font-size: 13px; color: var(--muted); line-height: 1.6;
+  }
+
+  /* ── CONTROLS ── */
+  .controls {
+    padding: 0 20px 12px;
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+  .view-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+  /* ── LOADING STATE ── */
+  .loading-state {
+    padding: 60px 20px;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 16px;
+    color: var(--muted);
+  }
+  .spinner {
+    width: 32px; height: 32px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── GRID ── */
+  .grid-section { padding: 0 20px 30px; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .grid-cell {
+    aspect-ratio: 1;
+    position: relative;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .grid-cell:hover .grid-overlay { opacity: 1; }
+
+  .grid-cell-inner {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 10px;
+    border: 1px solid rgba(0,0,0,0.06);
+  }
+
+  .grid-overlay {
+    position: absolute; inset: 0;
+    background: rgba(20,20,20,0.82);
+    opacity: 0; transition: opacity 0.2s;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 6px; padding: 12px; z-index: 2;
+  }
+  .grid-overlay-title {
+    font-size: 11px; font-weight: 600;
+    color: #fff; text-align: center; line-height: 1.3;
+  }
+  .grid-overlay-status {
+    font-size: 10px; padding: 2px 8px;
+    border-radius: 10px; font-weight: 500;
+  }
+
+  .grid-type-badge {
+    position: absolute; top: 8px; right: 8px;
+    font-size: 13px; z-index: 1;
+  }
+  .grid-date-badge {
+    position: absolute; bottom: 6px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 9px; color: rgba(0,0,0,0.4);
+    white-space: nowrap; z-index: 1;
+    background: rgba(255,255,255,0.7);
+    padding: 1px 5px; border-radius: 4px;
+  }
+
+  .post-visual {
+    font-size: 10px; font-weight: 500;
+    text-align: center; padding: 8px;
+    line-height: 1.3; color: rgba(0,0,0,0.5);
+  }
+
+  /* ── LIST ── */
+  .list-section {
+    display: none; padding: 0 20px 30px;
+    flex-direction: column; gap: 10px;
+  }
+  .list-section.visible { display: flex; }
+
+  .post-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex; gap: 14px;
+    align-items: flex-start;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .post-card:hover { border-color: var(--accent); background: var(--surface2); }
+
+  .post-card-thumb {
+    width: 48px; height: 48px;
+    border-radius: 8px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+
+  .post-card-body { flex: 1; min-width: 0; }
+  .post-card-title {
+    font-size: 13px; font-weight: 500;
+    color: var(--text); margin-bottom: 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .post-card-meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .post-card-date { font-size: 11px; color: var(--muted); }
+
+  /* ── BADGES ── */
+  .badge {
+    font-size: 10px; font-weight: 500;
+    padding: 2px 8px; border-radius: 10px;
+  }
+  .status-idea      { background:#f0f0ee; color:#888; border:1px solid #e4e4e0; }
+  .status-production{ background:#fef8ec; color:#b06a10; border:1px solid #f5dfa0; }
+  .status-approval  { background:#fff4ec; color:#c0560a; border:1px solid #f5cfa0; }
+  .status-approved  { background:#edfaf3; color:#1e8a56; border:1px solid #a0dfc0; }
+  .status-scheduled { background:#eef4fd; color:#1a60b0; border:1px solid #a0c4f0; }
+  .status-published { background:#f4f4f4; color:#555;    border:1px solid #ddd; }
+  .status-rejected  { background:#fdeeed; color:#c02020; border:1px solid #f0b0a8; }
+
+  .type-carousel{ background:#fff4ec; color:#b06010; border:1px solid #f5cfa0; }
+  .type-reel    { background:#f4f0fd; color:#6040b0; border:1px solid #cfc0f0; }
+  .type-image   { background:#fdf0f5; color:#a02060; border:1px solid #f0b0d0; }
+  .type-story   { background:#edfaf3; color:#1e8a56; border:1px solid #a0dfc0; }
+  .type-text    { background:#f4f4f4; color:#666;    border:1px solid #ddd; }
+
+  .platform-tag {
+    font-size: 10px; padding: 2px 6px;
+    border-radius: 4px; background: #f0f0ee;
+    color: var(--muted); border: 1px solid var(--border);
+  }
+
+  /* ── MODAL ── */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.35);
+    z-index: 200; align-items: flex-end;
+    backdrop-filter: blur(4px);
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    background: #fff;
+    border-radius: 20px 20px 0 0;
+    width: 100%; max-height: 85vh;
+    overflow-y: auto; padding: 0 0 40px;
+    animation: slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
+  .modal-handle {
+    width: 36px; height: 4px;
+    background: var(--border);
+    border-radius: 2px; margin: 12px auto 0;
+  }
+
+  .modal-header {
+    padding: 20px 20px 0;
+    display: flex; justify-content: space-between;
+    align-items: flex-start; gap: 12px;
+  }
+
+  .modal-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px; color: var(--text);
+    line-height: 1.2; flex: 1;
+  }
+
+  .modal-close {
+    background: var(--surface2); border: none;
+    color: var(--muted); width: 30px; height: 30px;
+    border-radius: 50%; cursor: pointer; font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: background 0.2s;
+  }
+  .modal-close:hover { background: var(--border); color: var(--text); }
+
+  .modal-badges { padding: 10px 20px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .modal-section { padding: 8px 20px; }
+  .modal-section-label {
+    font-size: 10px; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--muted); margin-bottom: 6px;
+  }
+  .modal-section-content {
+    font-size: 13px; color: var(--text); line-height: 1.6;
+    background: var(--surface); border-radius: 8px;
+    padding: 12px; white-space: pre-wrap;
+    border: 1px solid var(--border);
+  }
+  .modal-divider { height: 1px; background: var(--border); margin: 4px 20px; }
+
+  /* ── EMPTY / ERROR ── */
+  .empty-state {
+    text-align: center; color: var(--muted);
+    font-size: 13px; padding: 40px 20px;
+    line-height: 1.7;
+  }
+  .empty-state strong { display: block; font-size: 16px; color: var(--text); margin-bottom: 6px; }
+
+  @media (min-width: 600px) {
+    .app { border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-brand">Feed<span>.</span>Preview</div>
+    <div class="topbar-actions">
+      <button class="btn-sm active" id="btnGrid" onclick="setView('grid')">Grid</button>
+      <button class="btn-sm" id="btnList" onclick="setView('list')">Calendar</button>
+      <button class="btn-sm" id="btnRefresh" onclick="loadPosts(true)">↻ Sync</button>
+    </div>
+  </div>
+
+  <!-- SYNC STATUS BAR -->
+  <div class="sync-bar loading" id="syncBar">
+    <div class="sync-dot"></div>
+    <span id="syncMsg">Connecting to Notion...</span>
+  </div>
+
+  <!-- PROFILE -->
+  <div class="profile">
+    <div class="profile-avatar" id="avatarEl">✦</div>
+    <div class="profile-info">
+      <div class="profile-handle">@yourbrand</div>
+      <div class="profile-name">Your Brand Name</div>
+      <div class="profile-stats">
+        <div><strong id="postCountEl">—</strong>posts</div>
+        <div><strong>2.4K</strong>followers</div>
+        <div><strong>318</strong>following</div>
+      </div>
+    </div>
+  </div>
+  <div class="profile-bio">✨ Your brand tagline · 📍 Location · 🔗 Link in bio</div>
+
+  <!-- FILTER CONTROLS -->
+  <div class="controls">
+    <span class="view-label">Show</span>
+    <button class="btn-sm active" id="filterAll" onclick="setFilter('all')">All</button>
+    <button class="btn-sm" id="filterApproved" onclick="setFilter('approved')">Approved</button>
+    <button class="btn-sm" id="filterScheduled" onclick="setFilter('scheduled')">Scheduled</button>
+    <button class="btn-sm" id="filterPublished" onclick="setFilter('published')">Published</button>
+  </div>
+
+  <!-- GRID VIEW -->
+  <div class="grid-section" id="gridSection">
+    <div class="loading-state" id="loadingGrid">
+      <div class="spinner"></div>
+      <span>Loading posts from Notion...</span>
+    </div>
+    <div class="grid" id="grid" style="display:none"></div>
+  </div>
+
+  <!-- LIST VIEW -->
+  <div class="list-section" id="listSection"></div>
+
+</div>
+
+<!-- MODAL -->
+<div class="modal-backdrop" id="modal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle"></div>
+      <button class="modal-close" onclick="closeModalDirect()">×</button>
+    </div>
+    <div class="modal-badges" id="modalBadges"></div>
+    <div class="modal-divider"></div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────
+let allPosts = [];
+let currentFilter = 'all';
+let currentView = 'grid';
+let lastSynced = null;
+
+// ─── FETCH POSTS FROM SERVERLESS FUNCTION ────────────────────────────
+async function loadPosts(isRefresh = false) {
+  setSyncState('loading', isRefresh ? 'Syncing with Notion...' : 'Connecting to Notion...');
+  document.getElementById('loadingGrid').style.display = 'flex';
+  document.getElementById('grid').style.display = 'none';
+
+  try {
+    const res = await fetch('/api/get-posts');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    if (data.error) throw new Error(data.error);
+
+    allPosts = data.posts || [];
+    lastSynced = new Date();
+
+    const timeStr = lastSynced.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setSyncState('live', `Live from Notion · Last synced ${timeStr}`);
+
+    document.getElementById('postCountEl').textContent = allPosts.length;
+    document.getElementById('loadingGrid').style.display = 'none';
+    document.getElementById('grid').style.display = 'grid';
+    render();
+
+  } catch (err) {
+    console.error('Failed to load posts:', err);
+    setSyncState('error', 'Could not connect to Notion — check your environment variables');
+    document.getElementById('loadingGrid').innerHTML = `
+      <div class="empty-state">
+        <strong>⚠️ Connection failed</strong>
+        Make sure NOTION_TOKEN and NOTION_DATABASE_ID are set in Netlify.<br><br>
+        <button class="btn-sm" onclick="loadPosts()">Try again</button>
+      </div>`;
+  }
+}
+
+function setSyncState(state, msg) {
+  const bar = document.getElementById('syncBar');
+  bar.className = 'sync-bar' + (state !== 'live' ? ' ' + state : '');
+  document.getElementById('syncMsg').textContent = msg;
+}
+
+// ─── RENDER ──────────────────────────────────────────────────────────
+function filterPosts() {
+  if (currentFilter === 'all') return allPosts;
+  const map = { approved: 'Approved', scheduled: 'Scheduled', published: 'Published' };
+  return allPosts.filter(p => p.status === map[currentFilter]);
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  ['All','Approved','Scheduled','Published'].forEach(x =>
+    document.getElementById('filter'+x).classList.remove('active'));
+  document.getElementById('filter' + f.charAt(0).toUpperCase() + f.slice(1)).classList.add('active');
+  render();
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('btnGrid').classList.toggle('active', v === 'grid');
+  document.getElementById('btnList').classList.toggle('active', v === 'list');
+  document.getElementById('gridSection').style.display = v === 'grid' ? 'block' : 'none';
+  document.getElementById('listSection').style.display = v === 'list' ? 'flex' : 'none';
+  render();
+}
+
+function render() {
+  const fp = filterPosts();
+  if (currentView === 'grid') renderGrid(fp);
+  else renderList(fp);
+}
+
+function formatDate(d) {
+  if (!d) return '';
+  const [y, m, day] = d.split('-');
+  return `${day}/${m}/${y.slice(2)}`;
+}
+
+function renderGrid(fp) {
+  const grid = document.getElementById('grid');
+  if (!fp.length) {
+    grid.innerHTML = `<div style="grid-column:span 3;padding:40px;text-align:center;color:var(--muted);font-size:13px">No posts for this filter</div>`;
+    return;
+  }
+  const cells = [...fp];
+  while (cells.length % 3 !== 0) cells.push(null);
+  grid.innerHTML = cells.map((p, i) => {
+    if (!p) return `<div style="aspect-ratio:1;background:var(--surface2);opacity:0.4"></div>`;
+    return `
+      <div class="grid-cell" onclick="openModal(${p.id})" style="background:${p.color}">
+        <div class="grid-cell-inner">
+          <div style="font-size:26px;margin-bottom:4px">${p.emoji}</div>
+          <div class="post-visual">${p.title}</div>
+        </div>
+        <div class="grid-type-badge">${getTypeEmoji(p.type)}</div>
+        <div class="grid-date-badge">${formatDate(p.date)}</div>
+        <div class="grid-overlay">
+          <div class="grid-overlay-title">${p.title}</div>
+          <span class="badge ${statusClass(p.status)} grid-overlay-status">${p.status}</span>
+          ${p.pillar ? `<span style="font-size:9px;color:rgba(255,255,255,0.5)">${p.pillar}</span>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderList(fp) {
+  const list = document.getElementById('listSection');
+  if (!fp.length) {
+    list.innerHTML = `<div class="empty-state"><strong>No posts</strong>Try a different filter</div>`;
+    return;
+  }
+  list.innerHTML = [...fp]
+    .sort((a, b) => (a.date || '') > (b.date || '') ? 1 : -1)
+    .map(p => `
+      <div class="post-card" onclick="openModal(${p.id})">
+        <div class="post-card-thumb" style="background:${p.color}">${p.emoji}</div>
+        <div class="post-card-body">
+          <div class="post-card-title">${p.title}</div>
+          <div class="post-card-meta">
+            <span class="post-card-date">${formatDate(p.date)}</span>
+            <span class="badge ${statusClass(p.status)}">${p.status}</span>
+            <span class="badge ${typeClass(p.type)}">${p.type}</span>
+            ${p.platforms.map(pl => `<span class="platform-tag">${pl}</span>`).join('')}
+          </div>
+        </div>
+      </div>`).join('');
+}
+
+// ─── MODAL ───────────────────────────────────────────────────────────
+function openModal(id) {
+  const p = allPosts.find(x => x.id === id);
+  if (!p) return;
+
+  document.getElementById('modalTitle').textContent = p.title;
+  document.getElementById('modalBadges').innerHTML = `
+    <span class="badge ${statusClass(p.status)}">${p.status}</span>
+    <span class="badge ${typeClass(p.type)}">${p.type}</span>
+    ${p.platforms.map(pl => `<span class="platform-tag">${pl}</span>`).join('')}
+    ${p.pillar ? `<span style="font-size:10px;color:var(--muted);padding:2px 6px;background:#f0f0ee;border:1px solid var(--border);border-radius:4px">${p.pillar}</span>` : ''}`;
+
+  let body = '';
+  if (p.date) body += `
+    <div class="modal-section">
+      <div class="modal-section-label">Publish Date</div>
+      <div style="font-size:14px;color:var(--accent);font-weight:600">${formatDate(p.date)}</div>
+    </div><div class="modal-divider"></div>`;
+  if (p.caption) body += `
+    <div class="modal-section">
+      <div class="modal-section-label">Caption / Copy</div>
+      <div class="modal-section-content">${p.caption}</div>
+    </div>`;
+  if (p.visual) body += `
+    <div class="modal-section" style="margin-top:8px">
+      <div class="modal-section-label">Visual Notes</div>
+      <div class="modal-section-content">${p.visual}</div>
+    </div>`;
+  if (p.cta) body += `
+    <div class="modal-section" style="margin-top:8px">
+      <div class="modal-section-label">CTA</div>
+      <div style="font-size:13px;color:var(--text);font-weight:500">${p.cta}</div>
+    </div>`;
+
+  document.getElementById('modalBody').innerHTML = body || '<div class="empty-state">No details added yet.</div>';
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal')) closeModalDirect();
+}
+function closeModalDirect() {
+  document.getElementById('modal').classList.remove('open');
+}
+
+// ─── HELPERS ─────────────────────────────────────────────────────────
+const statusClass = s => ({
+  'Idea':'status-idea','In Production':'status-production',
+  'Awaiting Approval':'status-approval','Approved':'status-approved',
+  'Scheduled':'status-scheduled','Published':'status-published','Rejected':'status-rejected'
+})[s] || 'status-idea';
+
+const typeClass = t => ({
+  'Carousel':'type-carousel','Reel / Video':'type-reel',
+  'Single Image':'type-image','Story':'type-story','Text Post':'type-text'
+})[t] || 'type-image';
+
+const getTypeEmoji = t => ({
+  'Carousel':'📸','Reel / Video':'🎬','Single Image':'🖼️','Story':'⭕','Text Post':'📝','UGC':'🤝'
+})[t] || '📌';
+
+// ─── INIT ─────────────────────────────────────────────────────────────
+loadPosts();
+</script>
+</body>
+</html>
